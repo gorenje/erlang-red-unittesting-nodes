@@ -213,12 +213,11 @@ let respondWithCount = (res, count) => {
           flowDetails = flowDetails.concat(createExtraCatchNode())
         }
 
-
         var newConfig = jsonClone(runtime._.flows.getFlows().flows);
         newConfig = newConfig.concat(flowDetails);
 
-        runtime._.flows.removeFlow(origFlowId, "root").then(result => {
-          runtime._.flows.setFlows(newConfig, null, 'flows', false, null, "root").then((rev) => {            
+        var onceFlowHasBeenRemoved = () => {
+          runtime._.flows.setFlows(newConfig, null, 'flows', false, null, "root").then((rev) => {
             runtime._.flows.startFlows("full", null, false, true).then(d => {
               setTimeout(() => {
                 injNodesIds.forEach(ndeId => {
@@ -227,6 +226,13 @@ let respondWithCount = (res, count) => {
               }, 200)
             })
           })
+        }
+
+        runtime._.flows.removeFlow(origFlowId, "root").then(result => {
+          onceFlowHasBeenRemoved()
+        }).catch(e => { 
+          // if flow wasn't installed, then this can happened
+          onceFlowHasBeenRemoved()
         })
       }, 10)
 
@@ -237,6 +243,7 @@ let respondWithCount = (res, count) => {
   }
 );
 
+  
 RED.httpAdmin.get("/UnitTesting/:flowid/runtest",
   (req, res) => {
     const path = require('path');
@@ -686,5 +693,26 @@ RED.httpAdmin.get("/UnitTesting/tests.json",
       res.sendStatus(500);
     }
   });
+
+RED.httpAdmin.post("/UnitTesting/:nodeid/showstatus",
+  RED.auth.needsPermission("unittest.write"),
+  (req, res) => {
+    var node = RED.nodes.getNode(req.params.nodeid);
+    if (node != null) {
+      try {
+        if (req.body) {
+          node.status(req.body);
+          res.sendStatus(200);
+        } else {
+          res.sendStatus(405);
+        }
+      } catch (err) {
+        res.sendStatus(500);
+      }
+    } else {
+      res.sendStatus(410);
+    }
+  });
+
 
 }

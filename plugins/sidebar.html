@@ -257,7 +257,7 @@ function clearDebugPanel() {
   RED.actions.invoke("core:clear-debug-messages")
 }
 
-function runWorkspaceAsTest(flowid) {
+function runWorkspaceAsTest(flowid, remotely=undefined) {
   // this is an Erlang-Red special.
 
   let getFlowDataFromCurrentWorkspace = (flowid) => {
@@ -290,9 +290,27 @@ function runWorkspaceAsTest(flowid) {
     return RED.nodes.createExportableNodeSet(nodes);
   }
 
+  let urlEndpoint = (url, remotely) => {
+    return remotely ? "/" + url + "/remote" : url
+  }
+
   if (flowid) {
+    // First clear all status messsages on nodes in the flow to be tested.
+    // Code inspired from the Node-RED status update handler
+    // https://github.com/node-red/node-red/blob/cb41af94cd1e0bece24280e49b846ec5d6e85e47/packages/node_modules/%40node-red/editor-client/src/js/red.js#L579-L591
+    // for all nodes in the flow to be tested, who have a status value, that isn't blank ... blank the status
+    // and redraw the node on the workspace.
+    RED.nodes.eachNode((nde) => {
+      if (nde.z == flowid && nde.status && Object.keys(nde.status).length !== 0) {
+        nde.status = {}
+        nde.dirtyStatus = true;
+        nde.dirty = true;
+        RED.view.redrawStatus(nde);
+      }
+    })
+
     $.ajax({
-      url: `UnitTesting/${flowid}/testworkspace`,
+      url: urlEndpoint(`UnitTesting/${flowid}/testworkspace`, remotely),
       type: "POST",
       contentType: "application/json; charset=utf-8",
 
@@ -349,23 +367,16 @@ function runTestForFlowId(flowid, dirList=undefined) {
 }
 
 function testCurrentWorkspace() {
+  // this is an Erlang-Red thing
   if (RED.comms.isConnected && !RED.comms.isConnected()) {
     return RED.notify("Not connected to server, websocket down", "error")
   }
 
-//  if ( RED.isErlangRed ) {
-    runWorkspaceAsTest(RED.workspaces.active())
-/*
-  } else {
-    RED.notify("restarting flow", { type: "info" });
-    RED.actions.invoke("core:restart-flows")
+  runWorkspaceAsTest(RED.workspaces.active())
+}
 
-    setTimeout(() => {
-      RED.notify("testing current workspace", { type: "info" });
-      RED.search.search("type:inject flow:current").map(d => d.node).forEach(d => RED.view.clickNodeButton(d))
-    }, 2000)    
-  }
-*/
+function testCurrentWorkspaceRemotely() {
+  runWorkspaceAsTest(RED.workspaces.active(), "remote")
 }
 
 function triggerInjectsInWorkspace() {
@@ -550,6 +561,11 @@ $('#node-input-unittestingpull-sb-test-workspace-but').on('click', function (e) 
   testCurrentWorkspace()
 })
 
+$('#node-input-unittesting-remote-test-wrksp-but').on('click', function (e) {
+  e.preventDefault();
+  testCurrentWorkspaceRemotely()
+})
+
 let handleTestResult = (event, data) => {
   if (data.flowid) {
     if ( data.status == "unknown_testcase") {
@@ -612,6 +628,16 @@ $('#node-input-unittestingpull-clear-debug-panel-but').on('click', function (e) 
 
 $('#node-input-unittestingpull-sb-refresh-list-but').on('click', function (e) {
   e.preventDefault();
+
+  // enable the test remote button only if the corresponding flow has been installed.
+  $.ajax({ 
+      method: "patch", 
+      url: "/UnitTesting/fubar/testworkspace/remote?cb=" + new Date().getTime() 
+  }).done(d => {
+    $('#node-input-unittesting-remote-test-wrksp-but').show()
+  }).fail(d => {
+    $('#node-input-unittesting-remote-test-wrksp-but').hide()
+  });
 
   $('#node-input-unittestingpull-sb-target-filter').val('').trigger('keyup', { keyCode: 13 })
   
@@ -790,7 +816,9 @@ $('#node-input-unittestingselect-test-node').on('click', (e) => {
          <button id="node-input-unittestingpull-sb-test-flow-but" disabled=disabled
                   class="red-ui-button">Test one</button>
          <button id="node-input-unittestingpull-sb-test-workspace-but" disabled=disabled
-                  style="margin-left: 20px;" class="red-ui-button">Test Current Workspace</button>
+                  style="margin-left: 20px;" class="red-ui-button">Test Workspace</button>
+         <button id="node-input-unittesting-remote-test-wrksp-but" 
+                           class="hide red-ui-button">Remote Test Workspace</button>
       </div>
 
       <div class="form-row" style="margin-left: 10px;">
