@@ -189,6 +189,24 @@ let respondWithCount = (res, count) => {
   res.end(JSON.stringify({ status: "ok", todo: count }));
 }
 
+let installInitialFlowContext = (flowdetails) => {
+    let initCtx = flowdetails.filter(t => t.type == "tab")[0].env.filter(d => d.name == "InitialFlowContext")[0]
+    let flowID = flowdetails.filter(t => t.type == "tab")[0].id
+
+    try {
+      if (initCtx) {
+        const runtime = require("@node-red/runtime");
+
+        let cot = JSON.parse(initCtx.value)
+        Object.keys(cot).forEach( key => {
+          runtime._.nodes.getContext(flowID).set(key, cot[key])      
+        })
+      }
+    } catch(e) {
+      console.log("Excption loading initial flow context")
+      console.log(e)
+    }
+}
 
       setTimeout( () => {
         let flowDetails = req.body["flowdata"]
@@ -220,6 +238,8 @@ let respondWithCount = (res, count) => {
           runtime._.flows.setFlows(newConfig, null, 'flows', false, null, "root").then((rev) => {
             runtime._.flows.startFlows("full", null, false, true).then(d => {
               setTimeout(() => {
+                installInitialFlowContext(flowDetails)
+
                 injNodesIds.forEach(ndeId => {
                   RED.nodes.getNode(ndeId)?.receive({ "_unittest_triggered": true })
                 })
@@ -367,6 +387,24 @@ let respondWithCount = (res, count) => {
   res.end(JSON.stringify({ status: "ok", todo: count }));
 }
 
+let installInitialFlowContext = (flowdetails) => {
+    let initCtx = flowdetails.filter(t => t.type == "tab")[0].env.filter(d => d.name == "InitialFlowContext")[0]
+    let flowID = flowdetails.filter(t => t.type == "tab")[0].id
+
+    try {
+      if (initCtx) {
+        const runtime = require("@node-red/runtime");
+
+        let cot = JSON.parse(initCtx.value)
+        Object.keys(cot).forEach( key => {
+          runtime._.nodes.getContext(flowID).set(key, cot[key])      
+        })
+      }
+    } catch(e) {
+      console.log("Excption loading initial flow context")
+      console.log(e)
+    }
+}
 
     if (req.params.flowid == "all") {
       //
@@ -475,6 +513,7 @@ let respondWithCount = (res, count) => {
               let newFlowId = origFlowId
               injNodesToBeTriggered[newFlowId] = injNodesIds.map(d => d)
               flowIdsToBeRemoved.push(newFlowId)
+              installInitialFlowContext(nodes)
             })
             .catch(e => { RED.log.error(e); RED.log.error(`Exception happened with ${origFlowId}`) })
             .finally(() => addFlow(idx + 1))
@@ -519,6 +558,8 @@ let respondWithCount = (res, count) => {
                 runTestsForFileNames(fileIdx+1)
               }).catch(e => {
                 /* bravely go there, where no AI would - ignore the exception */
+                /* --------- alternatively ------------ */
+                /* it takes a machine to generate an exception, but it take a human to ignore it */
               })
             }, Math.max(...(timeoutValues.concat([5000]))))
           })
@@ -602,6 +643,8 @@ let respondWithCount = (res, count) => {
 
           runtime._.flows.setFlows(newConfig, null, 'flows', false, null, "root").then(() => {
             runtime._.flows.startFlows("full", null, false, true).then(d => {
+              installInitialFlowContext(flowDetails)
+
               setTimeout(() => {
                 injNodesIds.forEach(ndeId => {
                   RED.nodes.getNode(ndeId)?.receive({"_unittest_triggered": true})
@@ -677,12 +720,17 @@ RED.httpAdmin.get("/UnitTesting/tests.json",
     let b = fs.globSync(`${testDir}/.**/*.json`);
 
     [...a,...b].forEach(filename => {
-      const data = JSON.parse(fs.readFileSync(filename));
-      const flowid = data.filter(d => d.type == "tab")[0].id
+      try {
+        const data = JSON.parse(fs.readFileSync(filename));
+        const flowid = data.filter(d => d.type == "tab")[0].id
 
-      testData.data[flowid] = {
-        "id": flowid,
-        "name": data.filter(d => d.type == "tab")[0].label
+        testData.data[flowid] = {
+          "id": flowid,
+          "name": data.filter(d => d.type == "tab")[0].label
+        }
+      } catch (e) {
+        console.log(e)
+        console.log(`Exception for ${filename}`)
       }
     })
 

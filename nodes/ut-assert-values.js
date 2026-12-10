@@ -67,9 +67,93 @@ module.exports = function (RED) {
       return (str && str.replace && (typeof str.replace == "function")) ? str.replace(/\n/g, "\\n").replace(/\r/g, "\\r").replaceAll(/\t/g, "\\t") : str
     }
 
+    var handleEqlToSomething = (expVal, rule, node, msg, failures, unsupported) => {
+      if (rule.tot == "str") {
+        if (rule.to != escapeSpecials(expVal)) {
+          rule._vt = escapeSpecials(expVal)
+          failures.push(sendToDebug(node, rule, msg, 20))
+        }
+      } else if (rule.tot == "num") {
+        if (rule.to == "NaN") {
+          if (!isNaN(expVal)) {
+            failures.push(sendToDebug(node, rule, msg, 20))
+          }
+        } else {
+          if (rule.to != expVal) {
+            failures.push(sendToDebug(node, rule, msg, 20))
+          }
+        }
+      } else if (rule.tot == "bin") {
+        let expBuffer = Buffer.from(JSON.parse(rule.to));
+        let valBuffer = expVal;
+        if (Buffer.compare(expBuffer, valBuffer) != 0) {
+          failures.push(sendToDebug(node, rule, msg, 20))
+        }
+      } else if (rule.tot == "bool") {
+        if (rule.to == "true" && !expVal) {
+          failures.push(sendToDebug(node, rule, msg, 20))
+        } else if (rule.to == "false" && !!expVal) {
+          failures.push(sendToDebug(node, rule, msg, 20))
+        }
+      } else if (rule.tot == "jsonata") {
+        try {
+          let jsonExpr = RED.util.prepareJSONataExpression(rule.to, node);
+
+          RED.util.evaluateJSONataExpression(jsonExpr, msg, (err, value) => {
+            if (err) {
+              rule._err = err
+              failures.push(sendToDebug(node, rule, msg, 20))
+            } else {
+              if (value != escapeSpecials(expVal)) {
+                rule._vt = escapeSpecials(expVal)
+                failures.push(sendToDebug(node, rule, msg, 20))
+              }
+            }
+          });
+        } catch (e) {
+          rule._err = e
+          failures.push(sendToDebug(node, rule, msg, 20))
+        }
+      } else if (rule.tot == "json") {
+        let expObj = JSON.parse(rule.to)
+        let oldObj = expVal
+
+        // special case: null or undefined
+        if (!expObj) {
+          if (oldObj != null && oldObj != undefined) {
+            failures.push(sendToDebug(node, rule, msg, 20))
+          }
+        } else {
+          if (Array.isArray(expObj)) {
+            if (JSON.stringify(oldObj) != JSON.stringify(expObj)) {
+              failures.push(sendToDebug(node, rule, msg, 20))
+            }
+          } else {
+            if (JSON.stringify(oldObj, Object.keys(oldObj).sort()) != JSON.stringify(expObj, Object.keys(expObj).sort())) {
+              failures.push(sendToDebug(node, rule, msg, 20))
+            }
+          }
+        }
+      } else if (rule.tot == "msg") {
+        if (RED.util.getObjectProperty(msg, rule.to) != expVal) {
+          failures.push(sendToDebug(node, rule, msg, 20))
+        }
+      } else if (rule.tot == "flow") {
+        if (node.context().flow.get(rule.to) != expVal) {
+          failures.push(sendToDebug(node, rule, msg, 20))
+        }
+      } else if (rule.tot == "global") {
+        if (node.context().global.get(rule.to) != expVal) {
+          failures.push(sendToDebug(node, rule, msg, 20))
+        }
+      } else {
+        unsupported.push(postUnsupported(rule, msg))
+      }
+    }
+
     //
     //
-    // Event Hander code
+    // Event Handler code
     //
     //
 
@@ -117,80 +201,15 @@ module.exports = function (RED) {
           * Rule is Equal
           */
           if (rule.t == "eql" && rule.pt == "msg") {
-            if (rule.tot == "str") {
-              if (rule.to != escapeSpecials(RED.util.getObjectProperty(msg, rule.p))) {
-                rule._vt = escapeSpecials(RED.util.getObjectProperty(msg, rule.p))
-                failures.push(sendToDebug(node, rule, msg, 20))
-              }
-            } else if (rule.tot == "num") {
-              if (rule.to == "NaN") {
-                if (!isNaN(RED.util.getObjectProperty(msg, rule.p))) {
-                  failures.push(sendToDebug(node, rule, msg, 20))
-                }
-              } else {
-                if (rule.to != RED.util.getObjectProperty(msg, rule.p)) {
-                  failures.push(sendToDebug(node, rule, msg, 20))
-                }
-              }
-            } else if (rule.tot == "bin") {
-              let expBuffer = Buffer.from(JSON.parse(rule.to));
-              let valBuffer = RED.util.getObjectProperty(msg, rule.p);
-              if (Buffer.compare(expBuffer, valBuffer) != 0) {
-                failures.push(sendToDebug(node, rule, msg, 20))
-              }
-            } else if (rule.tot == "bool") {
-              if (rule.to == "true" && !RED.util.getObjectProperty(msg, rule.p)) {
-                failures.push(sendToDebug(node, rule, msg, 20))
-              } else if (rule.to == "false" && !!RED.util.getObjectProperty(msg, rule.p)) {
-                failures.push(sendToDebug(node, rule, msg, 20))
-              }
-            } else if (rule.tot == "jsonata") {
-              try {
-                let jsonExpr = RED.util.prepareJSONataExpression(rule.to, node);
+            let expVal = RED.util.getObjectProperty(msg, rule.p)
+            handleEqlToSomething(expVal, rule, node, msg, failures, unsupported)
+          } else if (rule.t == "eql" && rule.pt == "flow") {
+              let expVal = node.context().flow.get(rule.p)
+              handleEqlToSomething(expVal, rule, node, msg, failures, unsupported)
+          } else if (rule.t == "eql" && rule.pt == "global") {
+            let expVal = node.context().global.get(rule.p)
+            handleEqlToSomething(expVal, rule, node, msg, failures, unsupported)
 
-                RED.util.evaluateJSONataExpression(jsonExpr, msg, (err, value) => {
-                  if (err) {
-                    rule._err = err
-                    failures.push(sendToDebug(node, rule, msg, 20))
-                  } else {
-                    if (value != escapeSpecials(RED.util.getObjectProperty(msg, rule.p))) {
-                      rule._vt = escapeSpecials(RED.util.getObjectProperty(msg, rule.p))
-                      failures.push(sendToDebug(node, rule, msg, 20))
-                    }
-                  }
-                });
-              } catch (e) {
-                rule._err = e
-                failures.push(sendToDebug(node, rule, msg, 20))
-              }
-
-            } else if (rule.tot == "json") {
-              let expObj = JSON.parse(rule.to)
-              let oldObj = RED.util.getObjectProperty(msg, rule.p)
-
-              // special case: null or undefined
-              if (!expObj) {
-                if (oldObj != null && oldObj != undefined) {
-                  failures.push(sendToDebug(node, rule, msg, 20))
-                }
-              } else {
-                if (Array.isArray(expObj)) {
-                  if (JSON.stringify(oldObj) != JSON.stringify(expObj)) {
-                    failures.push(sendToDebug(node, rule, msg, 20))
-                  }
-                } else {
-                  if (JSON.stringify(oldObj, Object.keys(oldObj).sort()) != JSON.stringify(expObj, Object.keys(expObj).sort())) {
-                    failures.push(sendToDebug(node, rule, msg, 20))
-                  }
-                }
-              }
-            } else if (rule.tot == "msg") {
-              if (RED.util.getObjectProperty(msg, rule.to) != RED.util.getObjectProperty(msg, rule.p)) {
-                failures.push(sendToDebug(node, rule, msg, 20))
-              }
-            } else {
-              unsupported.push(postUnsupported(rule, msg))
-            }
             /*
             * Rule is not set on message object
             */
@@ -205,6 +224,24 @@ module.exports = function (RED) {
             if (RED.util.getObjectProperty(msg, rule.p) === undefined) {
               failures.push(sendToDebug(node, rule, msg, 20))
             }
+
+          } else if (rule.t == "notset" && rule.pt == "global") {
+            if ( node.context().global.get(rule.p) !== undefined) {
+              failures.push(sendToDebug(node, rule, msg, 20))
+            }
+          } else if (rule.t == "set" && rule.pt == "global") {
+            if (node.context().global.get(rule.p) === undefined) {
+              failures.push(sendToDebug(node, rule, msg, 20))
+            }
+          } else if (rule.t == "notset" && rule.pt == "flow") {
+            if (node.context().flow.get(rule.p) !== undefined) {
+              failures.push(sendToDebug(node, rule, msg, 20))
+            }
+          } else if (rule.t == "set" && rule.pt == "flow") {
+            if (node.context().flow.get(rule.p) === undefined) {
+              failures.push(sendToDebug(node, rule, msg, 20))
+            }
+
             /*
             * Rule is match
             */
