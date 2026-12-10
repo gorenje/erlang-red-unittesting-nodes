@@ -190,8 +190,8 @@ let respondWithCount = (res, count) => {
 }
 
 let installInitialFlowContext = (flowdetails) => {
-    let initCtx = flowdetails.filter(t => t.type == "tab")[0].env.filter(d => d.name == "InitialFlowContext")[0]
-    let flowID = flowdetails.filter(t => t.type == "tab")[0].id
+    let initCtx = flowdetails.filter(t => t.type == "tab")[0]?.env?.filter(d => d.name == "InitialFlowContext")[0]
+    let flowID = flowdetails.filter(t => t.type == "tab")[0]?.id
 
     try {
       if (initCtx) {
@@ -203,7 +203,7 @@ let installInitialFlowContext = (flowdetails) => {
         })
       }
     } catch(e) {
-      console.log("Excption loading initial flow context")
+      console.log("Exception loading initial flow context")
       console.log(e)
     }
 }
@@ -388,8 +388,8 @@ let respondWithCount = (res, count) => {
 }
 
 let installInitialFlowContext = (flowdetails) => {
-    let initCtx = flowdetails.filter(t => t.type == "tab")[0].env.filter(d => d.name == "InitialFlowContext")[0]
-    let flowID = flowdetails.filter(t => t.type == "tab")[0].id
+    let initCtx = flowdetails.filter(t => t.type == "tab")[0]?.env?.filter(d => d.name == "InitialFlowContext")[0]
+    let flowID = flowdetails.filter(t => t.type == "tab")[0]?.id
 
     try {
       if (initCtx) {
@@ -401,7 +401,7 @@ let installInitialFlowContext = (flowdetails) => {
         })
       }
     } catch(e) {
-      console.log("Excption loading initial flow context")
+      console.log("Exception loading initial flow context")
       console.log(e)
     }
 }
