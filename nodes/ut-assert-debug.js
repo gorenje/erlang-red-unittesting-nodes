@@ -208,12 +208,31 @@ let installInitialFlowContext = (flowdetails) => {
     }
 }
 
+      let removeFlow = (flowid) => {
+        return runtime._.flows.removeFlow(flowid, "root")
+          .then((_ignore) => {
+            RED.comms.publish("unittesting:testresults", {
+              flowid: flowid,
+              status: "stopped"
+            })
+          })
+          .catch(e => {
+            RED.log.error(e);
+            RED.log.error(`Error happened removing flow ${flowid}`)
+            RED.comms.publish("unittesting:testresults", {
+              flowid: flowid,
+              status: "stopped"
+            })
+          })
+      };
+
       setTimeout( () => {
         let flowDetails = req.body["flowdata"]
 
         let origFlowId = flowDetails.filter(d => d.type == "tab")[0].id
         let tabDetails = flowDetails.filter(d => d.type == "tab")[0]
         let injNodesIds = flowDetails.filter(d => d.type == "inject").map(d => d.id)
+        let timeoutValues = []
 
         if (isErlangRedOnly(tabDetails)) {
           RED.comms.publish("unittesting:testresults", {
@@ -231,6 +250,11 @@ let installInitialFlowContext = (flowdetails) => {
           flowDetails = flowDetails.concat(createExtraCatchNode())
         }
 
+        // compute any timeout that is defined for the flow test
+        (tabDetails.env || []).filter(d => d.name == "NRED_TIMEOUT").forEach(d => {
+          timeoutValues.push(parseInt(d.value) * 1000)
+        })
+
         var newConfig = jsonClone(runtime._.flows.getFlows().flows);
         newConfig = newConfig.concat(flowDetails);
 
@@ -242,7 +266,19 @@ let installInitialFlowContext = (flowdetails) => {
 
                 injNodesIds.forEach(ndeId => {
                   RED.nodes.getNode(ndeId)?.receive({ "_unittest_triggered": true })
-                })
+                });
+
+                let flowid = origFlowId;
+                setTimeout(() => {
+                  removeFlow(flowid).then(() => {
+                    console.log("flow stopped")
+                  }).catch(e => {
+                    /* bravely go there, where no AI would - ignore the exception */
+                    /* --------- alternatively ------------ */
+                    /* it takes a machine to generate an exception, but it take a human to ignore it */
+                  })
+                }, Math.max(...(timeoutValues.concat([5000]))));
+
               }, 200)
             })
           })

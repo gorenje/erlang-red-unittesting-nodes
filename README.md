@@ -38,6 +38,18 @@ This package also defines the following actions that can be mapped to keyboard s
 - Send Halt To Test Server: (Erlang-Red only) restarts the server
 - Run All Tests: (Erlang-Red only) run all defined unit tests.
 
+## Batteries included
+
+The tests defined in the [flow test suite](https://github.com/gorenje/erlang-red-flow-testsuite) are included in the package as examples. It is possible to load all the tests and have these executed in Node-RED using the testing sidebar plugin:
+
+![testing sidebar](https://cdn.erlang-red.org/content/1797238607634_how-to-test-in-node-red.png)
+
+**WARNING**: this will interfer with existing flows loaded into Node-RED. This **will update** the flows on the server. Do **NOT** do this on a production server. If you do overlook this warning, you will get a warning that flows have changed on the server: **DON'T PANIC**! Make a change in the editor (e.g. add an empty flow tab) and press the deploy button (full deploy). When the pop up appears warning of difference, just click "Ignore & Deploy":
+
+![seek and destroy, ignore and deploy](https://cdn.erlang-red.org/content/1797238866331_ignore-and-deploy.png)
+
+This makes the flow definition in the editor the single source of truth which is assumed. It is **best** to run these tests only on a test installation of Node-RED.
+
 ## Specification of core functionality for Node-RED. 
 
 A collection of nodes also contains a set of flows that represent unit tests that test core functionality of core nodes. 
