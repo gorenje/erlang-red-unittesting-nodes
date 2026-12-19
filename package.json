@@ -2,6 +2,7 @@
   "name": "@gregoriusrippenstein/erlang-red-unittest",
   "version": "0.21.14",
   "dependencies": {
+    "json-stable-stringify": "1.3.0"
   },
 
   "description": "Unit testing nodes for Erlang-RED and Node-RED.",

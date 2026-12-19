@@ -129,7 +129,8 @@ module.exports = function (RED) {
               failures.push(sendToDebug(node, rule, msg, 20))
             }
           } else {
-            if (JSON.stringify(oldObj, Object.keys(oldObj).sort()) != JSON.stringify(expObj, Object.keys(expObj).sort())) {
+            const stringify = require('json-stable-stringify');
+            if (stringify(oldObj) != stringify(expObj)) {
               failures.push(sendToDebug(node, rule, msg, 20))
             }
           }
