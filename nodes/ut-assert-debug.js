@@ -265,7 +265,8 @@ let installInitialFlowContext = (flowdetails) => {
                 installInitialFlowContext(flowDetails)
 
                 injNodesIds.forEach(ndeId => {
-                  RED.nodes.getNode(ndeId)?.receive({ "_unittest_triggered": true })
+                  let nde = RED.nodes.getNode(ndeId)
+                  nde && !nde.once && nde.receive({ "_unittest_triggered": true })
                 });
 
                 let flowid = origFlowId;
@@ -562,7 +563,8 @@ let installInitialFlowContext = (flowdetails) => {
             Object.keys(injNodesToBeTriggered).forEach(flowId => {
               injNodesToBeTriggered[flowId].forEach(ndeId => {
                 RED.log.debug(`unittest: triggering inject node: ${ndeId}`)
-                RED.nodes.getNode(ndeId)?.receive({"_unittest_triggered": true})
+                let nde = RED.nodes.getNode(ndeId)
+                nde && !nde.once && nde.receive({ "_unittest_triggered": true })
               })
             })
 
@@ -661,7 +663,8 @@ let installInitialFlowContext = (flowdetails) => {
         if (runtime._.flows.getFlow(origFlowId)) {
           setTimeout(() => {
             injNodesIds.forEach(ndeId => {
-              RED.nodes.getNode(ndeId)?.receive({"_unittest_triggered": true})
+              let nde = RED.nodes.getNode(ndeId)
+              nde && !nde.once && nde.receive({ "_unittest_triggered": true })
             })
           }, 500)
 
@@ -683,7 +686,8 @@ let installInitialFlowContext = (flowdetails) => {
 
               setTimeout(() => {
                 injNodesIds.forEach(ndeId => {
-                  RED.nodes.getNode(ndeId)?.receive({"_unittest_triggered": true})
+                  let nde = RED.nodes.getNode(ndeId)
+                  nde && !nde.once && nde.receive({ "_unittest_triggered": true })
                 })
               }, 500)
 

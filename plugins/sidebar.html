@@ -581,12 +581,12 @@ let handleTestResult = (event, data) => {
       return
     }
 
+    RED.notify("Test result for flowid " + data.flowid + ": " + data.status, {
+      type: data.status == "failed" ? "error" : (data.status == "pending" ? "warning" : "success"),
+      timeout: (data.status == "failed" || data.status == "pending") ? 3000 : 2000
+    });
+
     if (highlightTestResult(dirList, data.flowid, data.status)) {
-      RED.notify("Test result for flowid " + data.flowid + ": " + data.status, {
-        type: data.status == "failed" ? "error" : (data.status == "pending" ? "warning" : "success"),
-        timeout: (data.status == "failed" || data.status == "pending") ? 3000 : 2000
-      });
-      
       // update the test results row
       let v = parseInt($("#node-input-unittestingpull-testresults-row").find(".todo").html());
       if ( v > 0 ) {
