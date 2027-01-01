@@ -454,7 +454,9 @@ let installInitialFlowContext = (flowdetails) => {
       let a = fs.globSync(`${testDir}/**/*.json`);
       let b = fs.globSync(`${testDir}/.**/*.json`);
 
-      let allTests = [...a, ...b]
+      let ignoreTopLevelFlows = fs.globSync(`${testDir}/*.json`)
+
+      let allTests = [...a, ...b].filter(d => ignoreTopLevelFlows.indexOf(d) < 0)
 
       // if a limit (i.e. a list of testFlow ids) is provided, only perform those tests.
       // the limit is defined when a group is tested --> only the flowids in the group
@@ -615,7 +617,11 @@ let installInitialFlowContext = (flowdetails) => {
       let a = fs.globSync(`${testDir}/**/*.json`);
       let b = fs.globSync(`${testDir}/.**/*.json`);
 
-      [...a, ...b].forEach(filename => {
+      let ignoreTopLevelFlows = fs.globSync(`${testDir}/*.json`);
+
+      let allTests = [...a, ...b].filter(d => ignoreTopLevelFlows.indexOf(d) < 0);
+
+      allTests.forEach(filename => {
         
         let flowDetails = JSON.parse(fs.readFileSync(filename))
 
@@ -746,7 +752,7 @@ RED.httpAdmin.get("/UnitTesting/tests.json",
   (req, res) => {
     let testData = {
       "status": "ok",
-      "last_updated_at": "2025-04-09T14:54:01.665Z",
+      "last_updated_at": "2027-01-01T14:54:01.665Z",
       "data": {
       }
     }
@@ -759,7 +765,11 @@ RED.httpAdmin.get("/UnitTesting/tests.json",
     let a = fs.globSync(`${testDir}/**/*.json`);
     let b = fs.globSync(`${testDir}/.**/*.json`);
 
-    [...a,...b].forEach(filename => {
+    let ignoreTopLevelFlows = fs.globSync(`${testDir}/*.json`);
+
+    let allTests = [...a, ...b].filter(d => ignoreTopLevelFlows.indexOf(d) < 0);
+
+    allTests.forEach(filename => {
       try {
         const data = JSON.parse(fs.readFileSync(filename));
         const flowid = data.filter(d => d.type == "tab")[0].id
